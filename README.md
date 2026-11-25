@@ -1,115 +1,77 @@
 # Industrial Defect Prediction
 
+Risk ranking for starter-motor quality inspection using measurements from assembly stations: torque, angle, force, current, and voltage.
 
-[![CI](https://github.com/zakilbaki/Defect-Prediction-on-production-lines/actions/workflows/ci.yml/badge.svg)](https://github.com/zakilbaki/Defect-Prediction-on-production-lines/actions/workflows/ci.yml)
+The project combines exploratory analysis, process-based features, chronological experiments, and a reusable Elastic Net baseline. Evaluation emphasizes rare defects and inspection volume.
 
-An end-to-end industrial machine-learning project for detecting defective
-starter-motor products before end-of-line quality control.
+## Recorded notebook test
 
-The dataset combines measurements collected across assembly stations, including
-torque, angle, force, current, and voltage. The central challenge is not raw model
-accuracy. It is learning from fewer than 1% defective products without leaking future
-production information into training.
+The final notebook experiment evaluates **5,178 products**, including **42 defects**.
 
-## Business objective
+| Metric | Result |
+| --- | ---: |
+| AUROC | 0.6979 |
+| Average precision | 0.0155 |
+| Defects identified | 29 / 42 |
+| False alerts | 1,415 |
+| Recall | 69.05% |
+| Precision | 2.01% |
 
-Late defect detection increases rework, scrap, and test-bench load. The model ranks
-products by defect risk using process measurements available earlier on the line, so
-high-risk units can be inspected sooner.
+These results belong to the notebook's ensemble and PCA post-processing experiment at threshold 0.476. They are separate from the reusable Elastic Net pipeline in `src/`. The output is an inspection-priority score, with its review volume made explicit.
 
-## Complete analysis
+[Complete analysis and recorded outputs](notebooks/industrial_defect_prediction.ipynb)
 
-The entire analytical workflow, including saved charts and model outputs, is available
-in one notebook:
+![29 of 42 defects detected](docs/assets/notebook-test.png)
 
-**[Open the complete analysis](notebooks/industrial_defect_prediction.ipynb)**
+## Two experimental paths
 
-It covers:
+| Path | Content | Evaluation evidence |
+| --- | --- | --- |
+| Notebook study | Statistical exploration, representations, model search, ensembles, PCA post-processing | Saved validation and test outputs |
+| Reusable baseline | Trace parsing, process features, past-only rolling statistics, Elastic Net | Metrics written by the training command on the supplied data |
 
-- data integrity, missing measurements, class imbalance, and IQR outliers;
-- correlations, PCA, 2D and 3D projections, t-SNE, and KS-based feature ranking;
-- process features based on torque, angle, force, energy, and electrical power;
-- lag, delta, and rolling z-score features for production drift;
-- Logistic Regression, Elastic Net, One-Class SVM, XGBoost, Autoencoder, and MLP;
-- soft-voting and hard-voting ensembles;
-- AUROC, Average Precision, recall, precision, confusion matrices, and false alarms.
+The notebook compares linear models, One-Class SVM, XGBoost, an autoencoder, an MLP, and voting ensembles. It also examines missingness, correlations, PCA, feature relevance, and prediction errors.
 
-## Method
+## Reusable feature pipeline
 
-```mermaid
-flowchart LR
-    A[PLC measurements] --> B[Quality checks]
-    B --> C[Process features]
-    C --> D[Temporal features]
-    D --> E[Chronological split]
-    E --> F[Model comparison]
-    F --> G[Ensemble]
-    G --> H[Operational evaluation]
-```
+![Technical architecture](docs/assets/architecture.svg)
 
-Important methodological choices:
+[Diagram source](docs/visuals/visual_spec.json)
 
-- production order is preserved during validation;
-- imputation and scaling are fitted after splitting;
-- temporal statistics use earlier products only;
-- AUROC is paired with Average Precision because the target is extremely imbalanced;
-- operational results report detected defects and false alarms, not accuracy alone.
+Process features encode paired torque and angle differences, force ratios, current/voltage relationships, and an explicit missingness indicator. Rolling z-scores use shifted observations from earlier products. Imputation and robust scaling are fitted on the training partition.
 
-## Recorded results
+## Recorded development stages
 
-The committed notebook retains the outputs produced during the experiments:
-
-| Evaluation stage | AUROC | Average Precision |
+| Notebook stage | AUROC | Average precision |
 | --- | ---: | ---: |
-| Best validation ensemble | 0.6991 | 0.0374 |
-| Validation after PCA post-processing | 0.7176 | 0.0397 |
-| Final chronological test | 0.6979 | 0.0155 |
+| Validation ensemble | 0.6991 | 0.0374 |
+| Validation with PCA post-processing | 0.7176 | 0.0397 |
+| Chronological test | 0.6979 | 0.0155 |
 
-These results should be interpreted with the validation protocol and class prevalence
-shown in the notebook. The reusable baseline keeps a stricter past-only feature
-pipeline for repeatable evaluation on a local copy of the challenge data.
+Validation stages include model and post-processing selection. Their scores are not independent test estimates.
 
-## Reusable pipeline
+## Run the baseline
 
-Requirements: Python 3.11+ and the three challenge CSV files.
+Requires Python 3.11+ and the challenge training CSVs.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-```
+python -m pip install -r requirements.txt
 
-Place the files under `data/`, then run:
-
-```bash
 PYTHONPATH=src python -m industrial_defect_prediction.train \
   --training-inputs data/traininginputs.csv \
   --training-output data/trainingoutput.csv
 ```
 
-The command saves:
+The command writes `artifacts/model.joblib` and `artifacts/metrics.json`, including partition sizes and class prevalence. See [dataset setup](data/README.md). Only load model artifacts from a trusted source.
 
-```text
-artifacts/model.joblib
-artifacts/metrics.json
-```
-
-## Repository structure
-
-```text
-notebooks/industrial_defect_prediction.ipynb  complete analysis with outputs
-src/industrial_defect_prediction/             reusable feature and model pipeline
-tests/                                        leakage and chronology checks
-data/README.md                                dataset setup
-artifacts/                                    generated locally and ignored by Git
-```
-
-## Quality checks
+## Verify
 
 ```bash
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
 ruff check --select E9,F63,F7,F82 src tests
 pytest -q
 ```
 
-GitHub Actions runs the source checks and unit tests on every pull request.
+[Features](src/industrial_defect_prediction/features.py) · [Model and chronological split](src/industrial_defect_prediction/modeling.py) · [Training command](src/industrial_defect_prediction/train.py)

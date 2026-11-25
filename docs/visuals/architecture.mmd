@@ -1,0 +1,11 @@
+flowchart TD
+    I["Measurements"] --> J["Join by product trace"]
+    L["Quality labels"] --> J
+    J --> P["Production date and sequence"]
+    P --> F["Process ratios and differences"]
+    F --> H["Past-only rolling statistics"]
+    H --> S["Chronological split"]
+    S --> TRAIN["Fit imputer, scaler and classifier"]
+    S --> TEST["Later products"]
+    TRAIN --> E["Evaluate frozen pipeline"]
+    TEST --> E
